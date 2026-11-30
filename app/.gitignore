@@ -1,0 +1,5 @@
+/android/sdk/
+/android/build/
+/android/signing/
+*.apk
+*.apk.idsig
