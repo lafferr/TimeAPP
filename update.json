@@ -1,7 +1,7 @@
 {
-  "versionCode": 9,
-  "versionName": "1.8",
-  "apkUrl": "https://lafferr.github.io/TimeAPP/releases/app-1.8.apk",
-  "sha256": "460f305067568755a507075af1785f328386fd360aa15fc21b55c49d8f5cfcec",
-  "notes": "重新排版首页版本区，使用新的检查更新和更新设置面板。"
+  "versionCode": 10,
+  "versionName": "1.9",
+  "apkUrl": "https://lafferr.github.io/TimeAPP/releases/app-1.9.apk",
+  "sha256": "2fee7eb47186362392ef051de6277b341315d73e4b6ab747dc84c1da87cca62f",
+  "notes": "采用暖白与莓红配色。首页右上角使用三条横线打开设置，检查更新和更新设置移至关于页。"
 }
