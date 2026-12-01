@@ -32,7 +32,7 @@ pwsh -NoProfile -File .\android\build.ps1
 1. 修改 `android/AndroidManifest.xml` 中的 `versionCode` 和 `versionName`，在本地验证并用原密钥构建 APK。
 2. 将生成的 APK 复制到仓库根目录下 `releases/`，例如 `releases/app-1.6.apk`。
 3. 用 `Get-FileHash -Algorithm SHA256 -LiteralPath .\时光有你.apk` 取得文件哈希。修改仓库根目录 `update.json`：填写与 APK 相同的版本号、APK HTTPS 地址、哈希和更新说明。例如 `https://lafferr.github.io/TimeAPP/releases/app-1.6.apk`。
-4. 如需同步下载主页，更新仓库根目录 `index.html` 中的显示版本与下载链接。提交 APK、`update.json` 和首页，推送后等 GitHub Pages 部署。
+4. 更新仓库根目录 `index.html` 中的显示版本与下载链接。将本次源码改动同步到 `app/`，一起提交 APK、`update.json` 和首页，推送后等 GitHub Pages 部署。
 5. 在浏览器检查 `https://lafferr.github.io/TimeAPP/update.json`，并在手机上点击“检查更新”。安装由安卓系统确认。
 
 根目录旧的 `app-1.4.apk`、`app-1.5.apk` 和 `update.json` 保留以兼容已有链接；新安装包统一放 `releases/`。版本信息、APK 和本仓库均公开，不要上传签名材料、密码或个人记录。手机纪念日数据保存在手机本地，不包含在这个仓库。

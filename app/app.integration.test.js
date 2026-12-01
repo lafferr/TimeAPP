@@ -8,36 +8,101 @@ test('legacy records remain, photos can be recropped, and reminder changes reach
   const nodes = new Map();
   const photos = new Map();
   const photoUrls = new Map();
+  const location = { hash: '' };
+  const navigationListeners = new Map();
+  const pages = [{ hash: '', state: null }];
+  const window = {
+    addEventListener: (type, handler) => navigationListeners.set(type, handler),
+    scrollTo() {},
+    history: {
+      get state() { return pages.at(-1).state; },
+      pushState(state, _, hash) { pages.push({ hash, state }); location.hash = hash; },
+      replaceState(state, _, hash) { pages[pages.length - 1] = { hash, state }; location.hash = hash; },
+      back() { pages.pop(); location.hash = pages.at(-1).hash; navigationListeners.get('popstate')(); },
+    },
+  };
+  const defaultAddress = 'https://lafferr.github.io/TimeAPP/update.json';
+  let savedAddress = 'https://example.com/update.json';
   let reminderRules;
   let updateOpens = 0;
-  let settingsOpens = 0;
+  let updateDownloads = 0;
+  let updateInstalls = 0;
   let longPress;
   class Element {
     constructor() { this.listeners = {}; this.style = { setProperty() {} }; this.classList = { add() {}, remove() {}, toggle() {} }; this.value = ''; this.files = []; this.children = []; }
     addEventListener(type, fn) { this.listeners[type] = fn; }
     replaceChildren() { this.children = []; }
     append(...items) { this.children.push(...items); }
-    showModal() {} close() {}
+    showModal() { this.open = true; }
+    close() { this.open = false; }
+    setAttribute(name, value) { this[name] = value; }
+    removeAttribute(name) { delete this[name]; }
+    focus() {}
     getContext() { return { drawImage() {}, clearRect() {}, fillRect() {} }; }
     toBlob(complete) { complete(new Blob(['cropped'])); }
   }
-  const document = { hidden: false, getElementById(id) { if (!nodes.has(id)) nodes.set(id, new Element()); return nodes.get(id); }, createElement() { return new Element(); }, addEventListener() {} };
+  const document = { body: { dataset: {} }, hidden: false, getElementById(id) { if (!nodes.has(id)) nodes.set(id, new Element()); return nodes.get(id); }, createElement() { return new Element(); }, addEventListener() {} };
   class Image { constructor() { this.naturalWidth = 500; this.naturalHeight = 400; } set src(value) { assert.ok(photoUrls.has(value)); this.onload(); } }
   const localStorage = { getItem: key => entries.get(key) || null, setItem: (key, value) => entries.set(key, value) };
   vm.runInNewContext(fs.readFileSync('app.js', 'utf8'), {
-    document, localStorage, Image, navigator: {}, location: {}, lunarMonthTable: require('./lunar-months.js'),
+    document, window, localStorage, Image, navigator: {}, location, lunarMonthTable: require('./lunar-months.js'),
     photoStore: { async get(id) { return photos.get(id); }, async put(id, photo) { photos.set(id, photo); }, async remove(id) { photos.delete(id); } },
-    URL: { createObjectURL(file) { const url = 'blob:' + Math.random(); photoUrls.set(url, file); return url; }, revokeObjectURL(url) { photoUrls.delete(url); } },
+    URL: class extends URL {
+      static createObjectURL(file) { const url = 'blob:' + Math.random(); photoUrls.set(url, file); return url; }
+      static revokeObjectURL(url) { photoUrls.delete(url); }
+    },
     NativeReminders: { enabled: () => true, sync(entries) { reminderRules = JSON.parse(entries); } },
-    NativeUpdates: { open() { updateOpens++; }, settings() { settingsOpens++; }, versionName() { return '1.7'; } }, setInterval() {},
+    NativeUpdates: {
+      open() { updateOpens++; }, downloadUpdate() { updateDownloads++; }, installUpdate() { updateInstalls++; },
+      versionName() { return '1.8'; }, defaultAddress() { return defaultAddress; }, address() { return savedAddress; },
+      saveAddress(value) { savedAddress = value; return true; },
+    },
+    setInterval() {},
     setTimeout(fn) { longPress = fn; return 1; }, clearTimeout() { longPress = null; }, confirm: () => true, Date, Math,
   });
   const get = id => document.getElementById(id);
+  assert.equal(get('home-page').hidden, false);
+  assert.equal(get('about-page').hidden, true);
+  get('open-settings').listeners.click();
+  assert.equal(get('settings-page').hidden, false);
+  assert.equal(get('home-page').hidden, true);
+  get('open-about').listeners.click();
+  assert.equal(get('about-page').hidden, false);
+  assert.equal(get('settings-page').hidden, true);
   get('check-updates').listeners.click();
-  assert.equal(updateOpens, 1, 'update button calls the Android update screen');
-  assert.equal(get('current-version').textContent, '当前版本 1.7');
+  assert.equal(updateOpens, 1);
+  assert.equal(get('current-version').textContent, '版本 1.8');
+  assert.equal(get('update-dialog').open, true);
+  assert.equal(get('update-next').hidden, true);
+  window.receiveTimeAppUpdate(JSON.stringify({ phase: 'available', version: '1.9', notes: '改进更新界面' }));
+  assert.equal(get('update-status-title').textContent, '发现新版本 1.9');
+  assert.equal(get('update-notes-text').textContent, '改进更新界面');
+  get('update-next').listeners.click();
+  assert.equal(updateDownloads, 1);
+  window.receiveTimeAppUpdate(JSON.stringify({ phase: 'ready', detail: '安装包已就绪。' }));
+  assert.equal(get('update-notes').hidden, true);
+  get('update-next').listeners.click();
+  assert.equal(updateInstalls, 1);
+  assert.equal(window.goBackInTimeApp(), true);
+  assert.equal(get('update-dialog').open, false);
+  assert.equal(get('about-page').hidden, false);
+
   get('update-settings').listeners.click();
-  assert.equal(settingsOpens, 1);
+  assert.equal(get('update-address').value, savedAddress);
+  get('update-address').value = 'http://example.com/update.json';
+  get('update-settings-form').listeners.submit({ preventDefault() {} });
+  assert.equal(get('update-address')['aria-invalid'], 'true');
+  assert.equal(get('update-settings-dialog').open, true);
+  get('update-reset').listeners.click();
+  assert.equal(get('update-address').value, defaultAddress);
+  get('update-settings-form').listeners.submit({ preventDefault() {} });
+  assert.equal(savedAddress, defaultAddress);
+  assert.equal(get('update-settings-dialog').open, false);
+  get('about-back').listeners.click();
+  assert.equal(get('settings-page').hidden, false);
+  assert.equal(window.goBackInTimeApp(), true);
+  assert.equal(get('home-page').hidden, false);
+  assert.equal(window.goBackInTimeApp(), false);
   const legacyRule = { id: 'old', name: '老朋友', date: '2020-01-01', reminders: ['annual'] };
   assert.deepEqual(reminderRules, [legacyRule], 'the legacy 100-day reminder is no longer scheduled');
   get('add').listeners.click();

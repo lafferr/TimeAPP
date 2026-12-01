@@ -30,14 +30,14 @@ public class MainActivity extends Activity {
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
-        getWindow().setStatusBarColor(0xfff4f6f0);
+        getWindow().setStatusBarColor(0xffffffff);
         getWindow().getDecorView().setSystemUiVisibility(android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
         webView = new WebView(this);
         webView.getSettings().setJavaScriptEnabled(true);
         webView.getSettings().setDomStorageEnabled(true);
         webView.getSettings().setAllowFileAccess(false);
         webView.getSettings().setAllowContentAccess(true);
-        updateController = new UpdateController(this);
+        updateController = new UpdateController(this, webView);
         webView.addJavascriptInterface(updateController, "NativeUpdates");
         webView.addJavascriptInterface(new ReminderBridge(), "NativeReminders");
         webView.setWebViewClient(new WebViewClient() {
@@ -93,6 +93,12 @@ public class MainActivity extends Activity {
         super.onResume();
         if (updateController != null) updateController.onResume();
         refreshReminderPermission();
+    }
+
+    @Override public void onBackPressed() {
+        webView.evaluateJavascript("Boolean(window.goBackInTimeApp && window.goBackInTimeApp())", handled -> {
+            if (!"true".equals(handled) && !isFinishing() && !isDestroyed()) super.onBackPressed();
+        });
     }
 
     @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) {

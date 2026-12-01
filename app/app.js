@@ -259,7 +259,7 @@ if (typeof document !== 'undefined') {
       canvas.height = Math.max(1, Math.floor(Math.min(960, rect.height)));
       canvas.width = canvas.height * 2;
       const context = canvas.getContext('2d');
-      context.fillStyle = '#f4f6f0';
+      context.fillStyle = '#fff';
       context.fillRect(0, 0, canvas.width, canvas.height);
       context.drawImage(image, rect.x, rect.y, rect.width, rect.height, 0, 0, canvas.width, canvas.height);
       const preview = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.92));
@@ -467,17 +467,126 @@ if (typeof document !== 'undefined') {
   $('reminder-permission').addEventListener('click', () => nativeReminders?.request());
   document.addEventListener('reminderpermission', showReminderStatus);
   for (const id of ['type', 'calendar-type', 'lunar-month', 'lunar-day', 'lunar-leap']) $(id).addEventListener('change', updateType);
-  $('check-updates').addEventListener('click', () => {
-    if (typeof NativeUpdates !== 'undefined') NativeUpdates.open();
-    else alert('请在安卓应用中使用检查更新功能。');
-  });
-  if (typeof NativeUpdates !== 'undefined') {
-    const currentVersion = NativeUpdates.versionName();
-    $('current-version').textContent = '当前版本 ' + currentVersion;
-    $('current-version').hidden = !currentVersion;
-    $('update-settings').hidden = false;
-    $('update-settings').addEventListener('click', () => NativeUpdates.settings());
+  const updates = typeof NativeUpdates === 'undefined' ? null : NativeUpdates;
+  const currentVersion = updates?.versionName() || document.body.dataset.previewVersion;
+  const defaultUpdateAddress = updates?.defaultAddress() || 'https://lafferr.github.io/TimeAPP/update.json';
+  const updateDialog = $('update-dialog');
+  const updateSettingsDialog = $('update-settings-dialog');
+  const updateAddress = $('update-address');
+  const updateAddressError = $('update-address-error');
+  const updateActions = $('update-next');
+  const updateStates = {
+    checking: { title: '正在检查更新', tone: 'busy' },
+    current: { title: '已是最新版本', icon: '✓', label: '完成', action: () => updateDialog.close() },
+    available: { title: '有新版本', icon: '↑', label: '下载更新', action: () => updates.downloadUpdate() },
+    downloading: { title: '正在下载更新', tone: 'busy' },
+    ready: { title: '下载完成', icon: '✓', label: '安装更新', action: () => updates.installUpdate() },
+    permission: { title: '需要安装权限', icon: '!', label: '前往系统设置', action: () => updates.installUpdate() },
+    error: { title: '更新遇到问题', tone: 'error', icon: '!', label: '重新检查', action: () => updates.open() },
+    preview: { title: '电脑预览', icon: '↑', label: '完成', action: () => updateDialog.close() },
+  };
+  let updateAction = null;
+  $('current-version').textContent = currentVersion ? `版本 ${currentVersion}` : '电脑预览';
+
+  const pageParents = { about: 'settings', settings: 'home' };
+  function currentPage() {
+    if (location.hash === '#about') return 'about';
+    if (location.hash === '#settings') return 'settings';
+    return 'home';
   }
+
+  function showPage(focusTitle = false) {
+    const current = currentPage();
+    for (const page of ['home', 'settings', 'about']) {
+      $(page + '-page').hidden = page !== current;
+    }
+    if (!focusTitle) return;
+    window.scrollTo(0, 0);
+    $(current + '-title').focus();
+  }
+
+  function openPage(page) {
+    window.history.pushState({ timeAppParent: currentPage() }, '', '#' + page);
+    showPage(true);
+  }
+
+  function goBack() {
+    const parent = pageParents[currentPage()];
+    if (!parent) return false;
+    if (window.history.state?.timeAppParent === parent) {
+      window.history.back();
+    } else {
+      window.history.replaceState(null, '', parent === 'home' ? '#' : '#' + parent);
+      showPage(true);
+    }
+    return true;
+  }
+
+  $('open-settings').addEventListener('click', () => openPage('settings'));
+  $('open-about').addEventListener('click', () => openPage('about'));
+  $('settings-back').addEventListener('click', goBack);
+  $('about-back').addEventListener('click', goBack);
+  window.addEventListener('popstate', () => showPage(true));
+  showPage();
+
+  window.goBackInTimeApp = () => {
+    const dialog = [updateSettingsDialog, updateDialog].find(sheet => sheet.open);
+    if (!dialog) return goBack();
+    dialog.close();
+    return true;
+  };
+
+  function renderUpdateState({ phase, detail = '', version = '', notes = '' }) {
+    const state = updateStates[phase];
+    if (!state) return;
+    $('update-status').setAttribute('data-tone', state.tone || 'neutral');
+    $('update-status-icon').textContent = state.icon || '';
+    $('update-status-title').textContent = phase === 'available' && version ? `发现新版本 ${version}` : state.title;
+    $('update-status-detail').textContent = detail;
+    $('update-status-detail').hidden = !detail;
+    $('update-notes-text').textContent = notes;
+    $('update-notes').hidden = phase !== 'available' || !notes;
+    updateActions.textContent = state.label || '';
+    updateActions.hidden = !state.action;
+    updateAction = state.action;
+  }
+
+  window.receiveTimeAppUpdate = message => renderUpdateState(JSON.parse(message));
+  $('check-updates').addEventListener('click', () => {
+    renderUpdateState(updates ? { phase: 'checking' } : { phase: 'preview', detail: '请在安卓应用中下载和安装更新。' });
+    updateDialog.showModal();
+    updates?.open();
+  });
+  $('update-close').addEventListener('click', () => updateDialog.close());
+  updateActions.addEventListener('click', () => updateAction?.());
+  $('update-settings').addEventListener('click', () => {
+    updateAddress.value = updates?.address() || defaultUpdateAddress;
+    updateAddressError.textContent = '';
+    updateAddress.removeAttribute('aria-invalid');
+    updateSettingsDialog.showModal();
+  });
+  $('update-settings-close').addEventListener('click', () => updateSettingsDialog.close());
+  $('update-reset').addEventListener('click', () => {
+    updateAddress.value = defaultUpdateAddress;
+    updateAddressError.textContent = '';
+    updateAddress.removeAttribute('aria-invalid');
+  });
+  $('update-settings-form').addEventListener('submit', event => {
+    event.preventDefault();
+    const address = updateAddress.value.trim();
+    let valid = false;
+    try {
+      const url = new URL(address);
+      valid = url.protocol === 'https:' && Boolean(url.hostname) && !url.username && !url.password;
+    } catch { /* The field shows the validation message below. */ }
+    if (!valid || (updates && !updates.saveAddress(address))) {
+      updateAddressError.textContent = '请输入完整的 HTTPS 更新地址。';
+      updateAddress.setAttribute('aria-invalid', 'true');
+      updateAddress.focus();
+      return;
+    }
+    updateSettingsDialog.close();
+  });
   $('sort-toggle').addEventListener('click', () => { sortId = sortId ? null : '*'; $('sort-error').textContent = ''; render(); });
   $('add').addEventListener('click', () => openEditor()); $('empty-add').addEventListener('click', () => openEditor());
   $('close').addEventListener('click', () => { if (!saving) $('editor').close(); });

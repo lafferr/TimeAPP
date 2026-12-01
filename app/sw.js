@@ -1,4 +1,4 @@
-const CACHE = 'day-by-day-v12';
+const CACHE = 'day-by-day-v16';
 const FILES = ['./', './index.html', './style.css', './app.js', './photos.js', './lunar-months.js', './manifest.webmanifest', './icon.svg'];
 self.addEventListener('install', event => event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(FILES))));
 self.addEventListener('activate', event => event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(key => key.startsWith('day-by-day-') && key !== CACHE).map(key => caches.delete(key))))));
