@@ -1,7 +1,7 @@
 {
-  "versionCode": 7,
-  "versionName": "1.6",
-  "apkUrl": "https://lafferr.github.io/TimeAPP/releases/app-1.6.apk",
-  "sha256": "f49589274d9a3b77281c4454faece0f16784bba31f7428301e22894b43caff23",
-  "notes": "新增生日和纪念日提醒，整理首页和天数文案，支持拖动与双指缩放裁剪，新选图片可从原图重新裁剪。"
+  "versionCode": 8,
+  "versionName": "1.7",
+  "apkUrl": "https://lafferr.github.io/TimeAPP/releases/app-1.7.apk",
+  "sha256": "110c320296177fc9fa3110f8422074bc4a4cbb8b1d3cbb67ded77521fe9d8398",
+  "notes": "新增农历生日和提醒，移除第 100 天提醒。检查更新支持一键查询，并显示当前版本。"
 }

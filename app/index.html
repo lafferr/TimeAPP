@@ -21,7 +21,11 @@
     <div id="cards" class="cards"></div>
     <p id="sort-error" class="error" role="alert"></p>
     <div id="empty" class="empty" hidden><h3>还没有记录</h3><p>添加一条纪念日或生日，开始记录天数。</p><button class="primary" id="empty-add" type="button">添加第一个日子</button></div>
-    <footer><button id="check-updates" type="button">检查更新</button></footer>
+    <footer>
+      <span id="current-version" hidden></span>
+      <button id="check-updates" type="button">检查更新</button>
+      <button id="update-settings" type="button" hidden>更新设置</button>
+    </footer>
   </main>
   <dialog id="editor" aria-labelledby="form-title">
     <form id="form">
@@ -30,8 +34,21 @@
       <select id="type" name="type"><option value="elapsed">纪念日</option><option value="birthday">生日倒计时</option></select>
       <label for="name">名称</label>
       <input id="name" name="name" maxlength="30" required>
-      <label id="date-label" for="date">开始日期</label>
-      <input id="date" name="date" type="date" required>
+      <div id="birthday-calendar" class="date-fields" hidden>
+        <label for="calendar-type">生日历法</label>
+        <select id="calendar-type"><option value="solar">公历</option><option value="lunar">农历</option></select>
+      </div>
+      <div id="solar-fields" class="date-fields">
+        <label id="date-label" for="date">开始日期</label>
+        <input id="date" name="date" type="date" required>
+      </div>
+      <div id="lunar-fields" hidden>
+        <div class="lunar-date">
+          <div class="date-fields"><label for="lunar-month">农历月份</label><select id="lunar-month"></select></div>
+          <div class="date-fields"><label for="lunar-day">农历日期</label><select id="lunar-day"></select></div>
+        </div>
+        <label class="lunar-leap"><input id="lunar-leap" type="checkbox">出生在闰月</label>
+      </div>
       <p class="hint" id="date-hint"></p>
       <fieldset class="reminders">
         <legend>提醒</legend>
@@ -41,7 +58,6 @@
           <label><input id="reminder-week" type="checkbox">提前 7 天</label>
         </div>
         <div class="reminder-options" id="anniversary-reminders">
-          <label><input id="reminder-hundred" type="checkbox">第 100 天</label>
           <label><input id="reminder-annual" type="checkbox">每年周年</label>
         </div>
         <p id="reminder-status" class="hint" aria-live="polite"></p>
@@ -68,6 +84,7 @@
     <div class="crop-actions"><button id="crop-cancel" type="button">取消</button><button class="primary" id="crop-apply" type="button">使用图片</button></div>
   </dialog>
   <script src="photos.js"></script>
+  <script src="lunar-months.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

@@ -83,7 +83,8 @@ button:disabled { opacity: .5; cursor: default; }
 .empty h3 { margin: 0; font-size: 18px; }
 .empty p { color: var(--muted); font-size: 14px; margin: 10px 0 20px; }
 footer { margin-top: 23px; text-align: center; }
-#check-updates { background: transparent; border-color: transparent; font-size: 13px; }
+footer button { background: transparent; border-color: transparent; font-size: 13px; }
+#current-version { color: var(--muted); font-size: 12px; }
 
 dialog {
   width: calc(100% - 24px);
@@ -99,8 +100,10 @@ dialog::backdrop { background: #19282085; }
 .dialog-top, .crop-actions, .editor-actions { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 dialog h2 { margin: 0; font-size: 20px; }
 .close { padding: 0 13px; font-size: 24px; }
-form > label, #crop-dialog label { display: block; font-size: 14px; font-weight: 650; margin: 11px 0 5px; }
-form > input, form > select { width: 100%; min-height: 44px; border: 1px solid #bdcec0; border-radius: 9px; background: #f8faf6; padding: 8px 10px; color: inherit; }
+form > label, .date-fields > label, #crop-dialog label { display: block; font-size: 14px; font-weight: 650; margin: 11px 0 5px; }
+form > input, form > select, .date-fields > input, .date-fields > select { width: 100%; min-height: 44px; border: 1px solid #bdcec0; border-radius: 9px; background: #f8faf6; padding: 8px 10px; color: inherit; }
+.lunar-date { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.lunar-leap { display: flex; align-items: center; gap: 5px; min-height: 40px; font-size: 13px; }
 .hint, .error { font-size: 12px; line-height: 1.5; margin: 6px 0; }
 .hint { color: var(--muted); }
 .error { color: #a1292e; }

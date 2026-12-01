@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const files = { '/': ['index.html', 'text/html'], '/index.html': ['index.html', 'text/html'], '/app.js': ['app.js', 'text/javascript'], '/style.css': ['style.css', 'text/css'], '/icon.svg': ['icon.svg', 'image/svg+xml'], '/manifest.webmanifest': ['manifest.webmanifest', 'application/manifest+json'] };
 files['/photos.js'] = ['photos.js', 'text/javascript'];
+files['/lunar-months.js'] = ['lunar-months.js', 'text/javascript'];
 const server = http.createServer((req, res) => {
   const pathname = new URL(req.url, 'http://127.0.0.1').pathname;
   const entry = Object.hasOwn(files, pathname) ? files[pathname] : null;

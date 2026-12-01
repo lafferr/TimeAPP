@@ -1,5 +1,12 @@
 'use strict';
 const STORAGE_KEY = 'day-by-day-events-v1';
+const lunarRows = typeof module !== 'undefined' ? require('./lunar-months.js') : lunarMonthTable;
+const lunarYears = new Map(lunarRows.trim().split('\n').map(row => {
+  const [newYear, leap, lengths] = row.trim().split(',');
+  return [Number(newYear.slice(0, 4)), { newYear, leap: Number(leap), lengths }];
+}));
+const lunarMonthNames = ['正月', '二月', '三月', '四月', '五月', '六月', '七月', '八月', '九月', '十月', '冬月', '腊月'];
+const lunarDayNames = ['初一', '初二', '初三', '初四', '初五', '初六', '初七', '初八', '初九', '初十', '十一', '十二', '十三', '十四', '十五', '十六', '十七', '十八', '十九', '二十', '廿一', '廿二', '廿三', '廿四', '廿五', '廿六', '廿七', '廿八', '廿九', '三十'];
 function localDateString(date = new Date()) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 }
@@ -21,6 +28,28 @@ function daysUntilBirthday(birthday, today) {
   const thisYear = birthdayIn(year);
   return daysBetween(today, thisYear >= today ? thisYear : birthdayIn(year + 1));
 }
+function nextLunarBirthday({ month, day, leap }, today) {
+  if (!Number.isInteger(month) || month < 1 || month > 12 || !Number.isInteger(day) || day < 1 || day > 30) return null;
+  const year = Number(today.slice(0, 4));
+  for (let candidate = year - 1; candidate <= year + 1; candidate++) {
+    const lunarYear = lunarYears.get(candidate);
+    if (!lunarYear) continue;
+    const leapMonth = lunarYear.leap;
+    const index = leapMonth && (month > leapMonth || (leap && month === leapMonth)) ? month : month - 1;
+    let days = 0;
+    for (let i = 0; i < index; i++) days += 29 + Number(lunarYear.lengths[i]);
+    days += Math.min(day, 29 + Number(lunarYear.lengths[index])) - 1;
+    const date = new Date(lunarYear.newYear + 'T00:00:00Z');
+    date.setUTCDate(date.getUTCDate() + days);
+    const occurrence = date.toISOString().slice(0, 10);
+    if (occurrence >= today) return occurrence;
+  }
+  return null;
+}
+
+function reminderRules(type) {
+  return type === 'birthday' ? ['day', 'one', 'week'] : ['annual'];
+}
 function cropRect(width, height, zoom, x, y) {
   const baseWidth = Math.min(width, height * 2);
   const cropWidth = baseWidth / zoom;
@@ -35,7 +64,9 @@ function moveEvent(items, from, to) {
 }
 function eventCount(event, today) {
   if (event.type === 'birthday') {
-    const days = daysUntilBirthday(event.date, today);
+    const due = event.lunar ? nextLunarBirthday(event.lunar, today) : null;
+    if (event.lunar && !due) return { message: '日期超出农历范围' };
+    const days = event.lunar ? daysBetween(today, due) : daysUntilBirthday(event.date, today);
     return days === 0 ? { message: '今天生日' } : { prefix: '还有', days };
   }
   return { prefix: '已经', days: daysBetween(event.date, today) };
@@ -57,15 +88,23 @@ function adjustCrop(width, height, crop, zoom, anchor, target) {
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { daysBetween, daysUntilBirthday, localDateString, backgroundDimensions, cropRect, moveEvent, eventCount, adjustCrop };
+  module.exports = { daysBetween, daysUntilBirthday, localDateString, backgroundDimensions, cropRect, moveEvent, eventCount, adjustCrop, nextLunarBirthday };
 }
 if (typeof document !== 'undefined') {
   const $ = id => document.getElementById(id);
   const nativeReminders = typeof NativeReminders === 'undefined' ? null : NativeReminders;
   const reminderIds = {
     day: 'reminder-day', one: 'reminder-one', week: 'reminder-week',
-    hundred: 'reminder-hundred', annual: 'reminder-annual',
+    annual: 'reminder-annual',
   };
+  for (const [field, names] of [['lunar-month', lunarMonthNames], ['lunar-day', lunarDayNames]]) {
+    names.forEach((name, index) => {
+      const option = document.createElement('option');
+      option.value = index + 1;
+      option.textContent = name;
+      $(field).append(option);
+    });
+  }
   const centerCrop = { zoom: 1, x: 50, y: 50 };
   let events = [];
   let editing = null;
@@ -191,7 +230,7 @@ if (typeof document !== 'undefined') {
       $('crop-error').textContent = '';
       $('crop-overlay').replaceChildren(...cardContent({
         type: $('type').value, date: $('date').value || localDateString(),
-        name: $('name').value.trim() || '我的日子',
+        name: $('name').value.trim() || '我的日子', lunar: selectedLunarDate(),
       }, localDateString(), false));
       setCrop(crop);
       $('crop-dialog').showModal();
@@ -302,8 +341,13 @@ if (typeof document !== 'undefined') {
     }
     const date = document.createElement('span');
     date.className = 'card-date';
-    const [, month, day] = event.date.split('-');
-    date.textContent = birthday ? `${Number(month)} 月 ${Number(day)} 日` : event.date.replaceAll('-', '.');
+    if (birthday && event.lunar) {
+      const { month, day, leap } = event.lunar;
+      date.textContent = `农历${leap ? '闰' : ''}${lunarMonthNames[month - 1]}${lunarDayNames[day - 1]}`;
+    } else {
+      const [, month, day] = event.date.split('-');
+      date.textContent = birthday ? `${Number(month)} 月 ${Number(day)} 日` : event.date.replaceAll('-', '.');
+    }
     bottom.append(total, date);
     return [top, name, bottom];
   }
@@ -372,14 +416,33 @@ if (typeof document !== 'undefined') {
     updateBackgroundStatus();
     $('form-title').textContent = event ? '编辑日子' : '添加日子';
     $('name').value = event?.name || ''; $('date').value = event?.date || localDateString(); $('date').max = localDateString();
+    $('calendar-type').value = event?.lunar ? 'lunar' : 'solar';
+    $('lunar-month').value = event?.lunar?.month || 1;
+    $('lunar-day').value = event?.lunar?.day || 1;
+    $('lunar-leap').checked = Boolean(event?.lunar?.leap);
     for (const [rule, field] of Object.entries(reminderIds)) $(field).checked = event?.reminders?.includes(rule) || false;
     $('type').value = event?.type || 'elapsed'; updateType();
     $('delete').hidden = !event; $('error').textContent = ''; $('editor').showModal();
   }
+  function selectedLunarDate() {
+    if ($('type').value !== 'birthday' || $('calendar-type').value !== 'lunar') return null;
+    return { month: Number($('lunar-month').value), day: Number($('lunar-day').value), leap: $('lunar-leap').checked };
+  }
   function updateType() {
     const birthday = $('type').value === 'birthday';
+    const lunar = selectedLunarDate();
+    $('birthday-calendar').hidden = !birthday;
+    $('solar-fields').hidden = Boolean(lunar);
+    $('date').disabled = Boolean(lunar);
+    $('lunar-fields').hidden = !lunar;
     $('date-label').textContent = birthday ? '出生日期' : '开始日期';
-    $('date-hint').textContent = birthday ? '2 月 29 日生日在平年按 2 月 28 日计算。' : '开始当天为第 0 天，次日为第 1 天。';
+    if (lunar) {
+      const next = nextLunarBirthday(lunar, localDateString());
+      const preview = next ? `下次生日 ${next}。` : '日期超出农历范围。';
+      $('date-hint').textContent = preview + '无对应闰月时按同名普通月，三十遇小月按当月最后一天。';
+    } else {
+      $('date-hint').textContent = birthday ? '2 月 29 日生日在平年按 2 月 28 日计算。' : '开始当天为第 0 天，次日为第 1 天。';
+    }
     $('name').placeholder = birthday ? '例如：小明的生日' : '例如：和小明认识';
     $('birthday-reminders').hidden = !birthday;
     $('anniversary-reminders').hidden = birthday;
@@ -395,30 +458,40 @@ if (typeof document !== 'undefined') {
 
   function syncReminders() {
     if (!nativeReminders) return;
-    const rules = events.filter(event => event.reminders?.length)
-      .map(({ id, name, date, type, reminders }) => ({ id, name, date, type, reminders }));
+    const rules = events.map(({ id, name, date, type, lunar, reminders }) => ({
+      id, name, date, type, lunar, reminders: reminderRules(type).filter(rule => reminders?.includes(rule)),
+    })).filter(event => event.reminders.length);
     nativeReminders.sync(JSON.stringify(rules));
   }
 
   $('reminder-permission').addEventListener('click', () => nativeReminders?.request());
   document.addEventListener('reminderpermission', showReminderStatus);
-  $('type').addEventListener('change', updateType);
+  for (const id of ['type', 'calendar-type', 'lunar-month', 'lunar-day', 'lunar-leap']) $(id).addEventListener('change', updateType);
   $('check-updates').addEventListener('click', () => {
     if (typeof NativeUpdates !== 'undefined') NativeUpdates.open();
     else alert('请在安卓应用中使用检查更新功能。');
   });
+  if (typeof NativeUpdates !== 'undefined') {
+    const currentVersion = NativeUpdates.versionName();
+    $('current-version').textContent = '当前版本 ' + currentVersion;
+    $('current-version').hidden = !currentVersion;
+    $('update-settings').hidden = false;
+    $('update-settings').addEventListener('click', () => NativeUpdates.settings());
+  }
   $('sort-toggle').addEventListener('click', () => { sortId = sortId ? null : '*'; $('sort-error').textContent = ''; render(); });
   $('add').addEventListener('click', () => openEditor()); $('empty-add').addEventListener('click', () => openEditor());
   $('close').addEventListener('click', () => { if (!saving) $('editor').close(); });
   $('editor').addEventListener('cancel', event => { if (saving) event.preventDefault(); });
   $('editor').addEventListener('close', () => { imageRequest++; });
   $('form').addEventListener('submit', async e => {
-    e.preventDefault(); const name = $('name').value.trim(), date = $('date').value, type = $('type').value;
+    e.preventDefault();
+    const name = $('name').value.trim(), type = $('type').value;
+    const lunar = selectedLunarDate();
+    const date = lunar ? null : $('date').value;
     if (saving || $('save').disabled) return;
     if (!name) { $('error').textContent = '请填写这个日子的名称。'; return; }
-    if (!date || date > localDateString()) { $('error').textContent = '请选择今天或之前的日期。'; return; }
-    const applicableRules = type === 'birthday' ? ['day', 'one', 'week'] : ['hundred', 'annual'];
-    const reminders = applicableRules.filter(rule => $(reminderIds[rule]).checked);
+    if (!lunar && (!date || date > localDateString())) { $('error').textContent = '请选择今天或之前的日期。'; return; }
+    const reminders = reminderRules(type).filter(rule => $(reminderIds[rule]).checked);
     const existing = events.find(item => item.id === editing);
     const id = editing || `${Date.now()}-${Math.random().toString(36).slice(2)}`;
     let photoId = pendingPhotoId;
@@ -431,7 +504,7 @@ if (typeof document !== 'undefined') {
         await photoStore.put(photoId, newPhoto);
       }
       const previous = events;
-      const event = { ...existing, id, name, date, type, background, photoId, reminders };
+      const event = { ...existing, id, name, date, type, lunar: lunar || undefined, background, photoId, reminders };
       events = editing ? events.map(item => item.id === editing ? event : item) : [event, ...events];
       if (!save()) {
         events = previous;

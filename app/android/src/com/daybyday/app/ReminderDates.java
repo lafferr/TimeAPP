@@ -49,15 +49,22 @@ final class ReminderDates {
         return format(value);
     }
 
+    static int leadDays(String rule) {
+        switch (rule) {
+            case "day": return 0;
+            case "one": return 1;
+            case "week": return 7;
+            default: return -1;
+        }
+    }
+
     static String next(String date, String rule, String firstDay) {
         if (!date.matches("[0-9]{4}-[0-9]{2}-[0-9]{2}")) return null;
         Calendar original = parse(date, UTC, 12);
-        if ("hundred".equals(rule)) {
-            String occurrence = addDays(date, 100);
-            return occurrence.compareTo(firstDay) >= 0 ? occurrence : null;
-        }
-        int offset = "week".equals(rule) ? 7 : "one".equals(rule) ? 1 : 0;
-        int minYear = original.get(Calendar.YEAR) + ("annual".equals(rule) ? 1 : 0);
+        boolean annual = "annual".equals(rule);
+        int offset = annual ? 0 : leadDays(rule);
+        if (offset < 0) return null;
+        int minYear = original.get(Calendar.YEAR) + (annual ? 1 : 0);
         int year = Math.max(minYear, Integer.parseInt(firstDay.substring(0, 4)));
         int month = original.get(Calendar.MONTH);
         int day = original.get(Calendar.DAY_OF_MONTH);

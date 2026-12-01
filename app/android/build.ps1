@@ -14,7 +14,7 @@ if (-not (Test-Path (Join-Path $tools 'aapt.exe')) -or -not (Test-Path $platform
 }
 $build = Join-Path $PSScriptRoot 'build'
 New-Item -ItemType Directory -Force "$build\assets", "$build\classes", "$build\dex" | Out-Null
-Copy-Item (Join-Path $root 'index.html'), (Join-Path $root 'style.css'), (Join-Path $root 'app.js'), (Join-Path $root 'photos.js'), (Join-Path $root 'icon.svg'), (Join-Path $root 'manifest.webmanifest') "$build\assets" -Force
+Copy-Item (Join-Path $root 'index.html'), (Join-Path $root 'style.css'), (Join-Path $root 'app.js'), (Join-Path $root 'photos.js'), (Join-Path $root 'lunar-months.js'), (Join-Path $root 'icon.svg'), (Join-Path $root 'manifest.webmanifest') "$build\assets" -Force
 & "$env:JAVA_HOME\bin\javac.exe" -encoding UTF-8 -source 8 -target 8 -classpath $platform -d "$build\classes" (Get-ChildItem "$PSScriptRoot\src\com\daybyday\app" -Filter "*.java").FullName
 if ($LASTEXITCODE -ne 0) { throw 'Java compilation failed' }
 & "$tools\d8.bat" --min-api 24 --lib $platform --output "$build\dex" (Get-ChildItem "$build\classes" -Recurse -Filter '*.class').FullName

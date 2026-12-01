@@ -11,6 +11,9 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.os.Build;
 import android.util.Log;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.util.HashSet;
 import java.util.Set;
 import org.json.JSONArray;
@@ -21,6 +24,7 @@ public class ReminderReceiver extends BroadcastReceiver {
     private static final String CHANNEL_ID = "important_days";
     private static final String ALARM = "com.daybyday.app.REMINDER";
     private static final int IMMUTABLE_UPDATE = PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT;
+    private static LunarBirthdays lunarBirthdays;
 
     static SharedPreferences preferences(Context context) {
         return context.getSharedPreferences("reminders", Context.MODE_PRIVATE);
@@ -75,24 +79,30 @@ public class ReminderReceiver extends BroadcastReceiver {
                 String id = entry.optString("id");
                 String date = entry.optString("date");
                 boolean birthday = "birthday".equals(entry.optString("type"));
+                JSONObject lunar = birthday ? entry.optJSONObject("lunar") : null;
                 JSONArray rules = entry.optJSONArray("reminders");
                 if (id.isEmpty() || rules == null) continue;
                 for (int j = 0; j < rules.length(); j++) {
                     String rule = rules.optString(j);
                     String message = message(rule, birthday);
                     if (message == null) continue;
-                    String key = id + ":" + rule + ":" + date;
+                    String key = id + ":" + rule + ":" + (lunar == null ? date : lunar.toString());
                     String day;
                     try {
-                        day = ReminderDates.next(date, rule, sent.contains(key) ? tomorrow : today);
-                    } catch (IllegalArgumentException invalidDate) {
+                        day = nextDate(context, date, lunar, rule, sent.contains(key) ? tomorrow : today);
+                    } catch (IOException | IllegalArgumentException invalidDate) {
+                        Log.w("TimeApp", "Could not calculate a reminder date", invalidDate);
                         continue;
                     }
                     if (deliver && today.equals(day) && now >= morning) {
                         notifyReminder(context, key, entry.optString("name"), message);
                         sent.add(key);
                         changed = true;
-                        day = ReminderDates.next(date, rule, tomorrow);
+                        try {
+                            day = nextDate(context, date, lunar, rule, tomorrow);
+                        } catch (IOException | IllegalArgumentException invalidDate) {
+                            day = null;
+                        }
                     }
                     if (day != null && (next == null || day.compareTo(next) < 0)) next = day;
                 }
@@ -105,13 +115,22 @@ public class ReminderReceiver extends BroadcastReceiver {
                 Math.max(now + 1000, ReminderDates.morning(next)), operation);
     }
 
+    private static String nextDate(Context context, String date, JSONObject lunar, String rule, String firstDay) throws IOException {
+        if (lunar == null) return ReminderDates.next(date, rule, firstDay);
+        if (lunarBirthdays == null) {
+            try (InputStreamReader source = new InputStreamReader(context.getAssets().open("lunar-months.js"), StandardCharsets.UTF_8)) {
+                lunarBirthdays = new LunarBirthdays(source);
+            }
+        }
+        return lunarBirthdays.next(lunar.optInt("month"), lunar.optInt("day"), lunar.optBoolean("leap"), rule, firstDay);
+    }
+
     private static String message(String rule, boolean birthday) {
         if (birthday) {
             if ("day".equals(rule)) return "今天生日";
             if ("one".equals(rule)) return "距离生日还有 1 天";
             if ("week".equals(rule)) return "距离生日还有 7 天";
         } else {
-            if ("hundred".equals(rule)) return "今天是第 100 天";
             if ("annual".equals(rule)) return "今天是周年纪念日";
         }
         return null;

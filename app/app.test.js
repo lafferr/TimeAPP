@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { daysBetween, daysUntilBirthday, localDateString, backgroundDimensions, cropRect, moveEvent, eventCount, adjustCrop } = require('./app.js');
+const { daysBetween, daysUntilBirthday, localDateString, backgroundDimensions, cropRect, moveEvent, eventCount, adjustCrop, nextLunarBirthday } = require('./app.js');
 test('same day starts at zero', () => assert.equal(daysBetween('2026-11-30', '2026-11-30'), 0));
 test('counts across months and years', () => assert.equal(daysBetween('2025-12-31', '2026-01-02'), 2));
 test('counts leap days', () => assert.equal(daysBetween('2024-02-28', '2024-03-01'), 2));
@@ -37,4 +37,19 @@ test('zoom preserves the image point under the gesture and dragging stops at the
   assert.deepEqual(cropRect(800, 600, zoomed.zoom, zoomed.x, zoomed.y), { x: 100, y: 200, width: 400, height: 200 });
   const dragged = adjustCrop(800, 600, zoomed, 2, anchor, { x: 1, y: -4 });
   assert.deepEqual(dragged, { zoom: 2, x: 0, y: 100 });
+});
+
+test('lunar birthdays use verified calendar dates and can occur in the previous lunar year', () => {
+  assert.equal(nextLunarBirthday({ month: 1, day: 1 }, '2026-12-01'), '2027-02-06');
+  assert.equal(nextLunarBirthday({ month: 8, day: 15 }, '2026-09-25'), '2026-09-25');
+  assert.equal(nextLunarBirthday({ month: 12, day: 30 }, '2027-01-01'), '2027-02-05');
+  assert.deepEqual(eventCount({ type: 'birthday', lunar: { month: 1, day: 1 } }, '2027-02-06'), { message: '今天生日' });
+});
+
+test('lunar leap birthdays fall back to the regular month when there is no matching leap month', () => {
+  assert.equal(nextLunarBirthday({ month: 6, day: 1 }, '2025-01-01'), '2025-06-25');
+  assert.equal(nextLunarBirthday({ month: 6, day: 1, leap: true }, '2025-01-01'), '2025-07-25');
+  assert.equal(nextLunarBirthday({ month: 6, day: 1, leap: true }, '2026-01-01'), '2026-07-14');
+  assert.equal(nextLunarBirthday({ month: 11, day: 1, leap: true }, '2033-01-01'), '2033-12-22');
+  assert.equal(nextLunarBirthday({ month: 1, day: 1 }, '2102-01-01'), null);
 });
