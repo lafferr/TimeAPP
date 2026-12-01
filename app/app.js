@@ -33,115 +33,306 @@ function moveEvent(items, from, to) {
   result.splice(to, 0, result.splice(from, 1)[0]);
   return result;
 }
-if (typeof module !== 'undefined') module.exports = { daysBetween, daysUntilBirthday, localDateString, backgroundDimensions, cropRect, moveEvent };
+function eventCount(event, today) {
+  if (event.type === 'birthday') {
+    const days = daysUntilBirthday(event.date, today);
+    return days === 0 ? { message: '今天生日' } : { prefix: '还有', days };
+  }
+  return { prefix: '已经', days: daysBetween(event.date, today) };
+}
+
+function adjustCrop(width, height, crop, zoom, anchor, target) {
+  const before = cropRect(width, height, crop.zoom, crop.x, crop.y);
+  const after = cropRect(width, height, zoom, 0, 0);
+  function position(start, oldSize, newSize, imageSize, from, to) {
+    const range = imageSize - newSize;
+    const origin = start + oldSize * from - newSize * to;
+    return range > 0 ? Math.max(0, Math.min(100, origin / range * 100)) : 50;
+  }
+  return {
+    zoom,
+    x: position(before.x, before.width, after.width, width, anchor.x, target.x),
+    y: position(before.y, before.height, after.height, height, anchor.y, target.y),
+  };
+}
+
+if (typeof module !== 'undefined') {
+  module.exports = { daysBetween, daysUntilBirthday, localDateString, backgroundDimensions, cropRect, moveEvent, eventCount, adjustCrop };
+}
 if (typeof document !== 'undefined') {
   const $ = id => document.getElementById(id);
+  const nativeReminders = typeof NativeReminders === 'undefined' ? null : NativeReminders;
+  const reminderIds = {
+    day: 'reminder-day', one: 'reminder-one', week: 'reminder-week',
+    hundred: 'reminder-hundred', annual: 'reminder-annual',
+  };
+  const centerCrop = { zoom: 1, x: 50, y: 50 };
   let events = [];
   let editing = null;
   let pendingBackground = null;
+  let pendingPhotoId = null;
+  let pendingPhoto = null;
   let imageRequest = 0;
-  let cropImage = null;
+  let cropping = null;
+  let saving = false;
   let sortId = null;
+  const cardImages = new Map();
+  const cropCanvas = $('crop-preview');
+  const pointers = new Map();
+  let gesture = null;
+
+  function cardImage(id) {
+    if (!cardImages.has(id)) {
+      cardImages.set(id, photoStore.get(id).then(photo => photo ? URL.createObjectURL(photo.preview) : null)
+        .catch(() => { cardImages.delete(id); return null; }));
+    }
+    return cardImages.get(id);
+  }
+
+  function discardPhoto(id) {
+    if (!id) return;
+    cardImages.get(id)?.then(url => { if (url) URL.revokeObjectURL(url); });
+    cardImages.delete(id);
+    photoStore.remove(id).catch(() => {});
+  }
+
   function drawCrop() {
-    if (!cropImage) return;
-    const rect = cropRect(cropImage.width, cropImage.height, Number($('crop-zoom').value), Number($('crop-x').value), Number($('crop-y').value));
-    const canvas = $('crop-preview');
-    canvas.getContext('2d').drawImage(cropImage, rect.x, rect.y, rect.width, rect.height, 0, 0, canvas.width, canvas.height);
+    if (!cropping) return;
+    const { image, crop } = cropping;
+    const rect = cropRect(image.naturalWidth, image.naturalHeight, crop.zoom, crop.x, crop.y);
+    const context = cropCanvas.getContext('2d');
+    context.clearRect(0, 0, cropCanvas.width, cropCanvas.height);
+    context.drawImage(image, rect.x, rect.y, rect.width, rect.height, 0, 0, cropCanvas.width, cropCanvas.height);
   }
-  function openCrop(image) {
-    cropImage = image;
-    $('crop-zoom').value = '1'; $('crop-x').value = '50'; $('crop-y').value = '50';
-    drawCrop(); $('crop-dialog').showModal();
+
+  function setCrop(crop) {
+    cropping.crop = crop;
+    $('crop-zoom').value = crop.zoom;
+    $('crop-x').value = crop.x;
+    $('crop-y').value = crop.y;
+    drawCrop();
   }
-  for (const id of ['crop-zoom', 'crop-x', 'crop-y']) $(id).addEventListener('input', drawCrop);
-  $('crop-cancel').addEventListener('click', () => { $('crop-dialog').close(); $('save').disabled = false; updateBackgroundStatus(); });
-  $('crop-dialog').addEventListener('cancel', () => { $('save').disabled = false; updateBackgroundStatus(); });
-  $('crop-apply').addEventListener('click', () => {
+
+  function gesturePoint() {
+    const [first, second] = pointers.values();
+    if (!first) return null;
+    const bounds = cropCanvas.getBoundingClientRect();
+    const x = second ? (first.x + second.x) / 2 : first.x;
+    const y = second ? (first.y + second.y) / 2 : first.y;
+    const distance = second ? Math.hypot(first.x - second.x, first.y - second.y) : 0;
+    return { x: (x - bounds.left) / bounds.width, y: (y - bounds.top) / bounds.height, distance };
+  }
+
+  function startGesture() {
+    const point = gesturePoint();
+    gesture = point && cropping ? { point, crop: cropping.crop } : null;
+  }
+
+  cropCanvas.addEventListener('pointerdown', event => {
+    if (!cropping || event.button !== 0 || pointers.size === 2) return;
+    cropCanvas.setPointerCapture(event.pointerId);
+    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    startGesture();
+  });
+  cropCanvas.addEventListener('pointermove', event => {
+    if (!gesture || !pointers.has(event.pointerId)) return;
+    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    const point = gesturePoint();
+    const scale = gesture.point.distance ? point.distance / gesture.point.distance : 1;
+    const zoom = Math.max(1, Math.min(3, gesture.crop.zoom * scale));
+    const { image } = cropping;
+    setCrop(adjustCrop(image.naturalWidth, image.naturalHeight, gesture.crop, zoom, gesture.point, point));
+  });
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+    cropCanvas.addEventListener(type, event => {
+      if (pointers.delete(event.pointerId)) startGesture();
+    });
+  }
+
+  $('crop-zoom').addEventListener('input', () => {
+    if (!cropping) return;
+    const { image, crop } = cropping;
+    const center = { x: 0.5, y: 0.5 };
+    setCrop(adjustCrop(image.naturalWidth, image.naturalHeight, crop, Number($('crop-zoom').value), center, center));
+  });
+  for (const axis of ['x', 'y']) {
+    $('crop-' + axis).addEventListener('input', event => {
+      if (cropping) setCrop({ ...cropping.crop, [axis]: Number(event.target.value) });
+    });
+  }
+
+  function closeCrop() {
+    if (cropping?.url) URL.revokeObjectURL(cropping.url);
+    cropping = null;
+    pointers.clear();
+    gesture = null;
+    $('crop-dialog').close();
+    $('save').disabled = false;
+    updateBackgroundStatus();
+  }
+
+  async function openCrop(loadPhoto) {
+    const request = ++imageRequest;
+    $('background-error').textContent = '';
+    $('save').disabled = true;
+    let url;
     try {
-      const rect = cropRect(cropImage.width, cropImage.height, Number($('crop-zoom').value), Number($('crop-x').value), Number($('crop-y').value));
+      const { source, crop } = await loadPhoto();
+      if (request !== imageRequest) return;
+      if (typeof source !== 'string') url = URL.createObjectURL(source);
+      const image = new Image();
+      await new Promise((resolve, reject) => {
+        image.onload = resolve;
+        image.onerror = reject;
+        image.src = url || source;
+      });
+      if (request !== imageRequest) return;
+      cropping = { image, source, crop, url };
+      $('crop-error').textContent = '';
+      $('crop-overlay').replaceChildren(...cardContent({
+        type: $('type').value, date: $('date').value || localDateString(),
+        name: $('name').value.trim() || '我的日子',
+      }, localDateString(), false));
+      setCrop(crop);
+      $('crop-dialog').showModal();
+      url = null;
+    } catch {
+      if (request === imageRequest) {
+        cropping = null;
+        $('save').disabled = false;
+        $('background-error').textContent = '无法打开图片，请重新选择。';
+      }
+    } finally {
+      if (url) URL.revokeObjectURL(url);
+    }
+  }
+
+  $('crop-cancel').addEventListener('click', closeCrop);
+  $('crop-dialog').addEventListener('cancel', event => { event.preventDefault(); closeCrop(); });
+  $('crop-apply').addEventListener('click', async () => {
+    const current = cropping;
+    if (!current) return;
+    $('crop-apply').disabled = true;
+    try {
+      const { image, source, crop } = current;
+      const rect = cropRect(image.naturalWidth, image.naturalHeight, crop.zoom, crop.x, crop.y);
       const canvas = document.createElement('canvas');
-      canvas.width = Math.max(1, Math.round(Math.min(1920, rect.width)));
-      canvas.height = Math.max(1, Math.round(canvas.width / 2));
-      canvas.getContext('2d').drawImage(cropImage, rect.x, rect.y, rect.width, rect.height, 0, 0, canvas.width, canvas.height);
-      pendingBackground = canvas.toDataURL('image/jpeg', 0.92);
-      $('crop-dialog').close(); $('save').disabled = false; updateBackgroundStatus();
-    } catch { $('background-error').textContent = '裁剪失败，请尝试其他图片。'; $('crop-dialog').close(); $('save').disabled = false; updateBackgroundStatus(); }
+      canvas.height = Math.max(1, Math.floor(Math.min(960, rect.height)));
+      canvas.width = canvas.height * 2;
+      const context = canvas.getContext('2d');
+      context.fillStyle = '#f4f6f0';
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      context.drawImage(image, rect.x, rect.y, rect.width, rect.height, 0, 0, canvas.width, canvas.height);
+      const preview = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.92));
+      if (!preview) throw new Error('Image conversion failed');
+      if (cropping !== current) return;
+      pendingPhoto = { source, crop, preview };
+      pendingBackground = null;
+      pendingPhotoId = null;
+      closeCrop();
+    } catch {
+      if (cropping === current) $('crop-error').textContent = '裁剪失败，请重试。';
+    } finally {
+      $('crop-apply').disabled = false;
+    }
   });
   $('background-edit').addEventListener('click', () => {
-    if (!pendingBackground) return;
-    const request = ++imageRequest;
-    const image = new Image();
-    image.onload = () => { if (request === imageRequest) { $('save').disabled = true; openCrop(image); } };
-    image.onerror = () => { $('background-error').textContent = '无法打开图片，请重新选择。'; };
-    image.src = pendingBackground;
+    if (pendingPhoto) return openCrop(() => pendingPhoto);
+    if (pendingPhotoId) return openCrop(() => photoStore.get(pendingPhotoId));
+    if (pendingBackground) return openCrop(() => ({ source: pendingBackground, crop: centerCrop }));
   });
   function updateBackgroundStatus() {
-    $('background-remove').hidden = !pendingBackground;
-    $('background-edit').hidden = !pendingBackground;
-    $('background-status').textContent = pendingBackground ? '已选择图片' : '未选择图片';
+    const hasImage = Boolean(pendingPhoto || pendingPhotoId || pendingBackground);
+    $('background-remove').hidden = !hasImage;
+    $('background-edit').hidden = !hasImage;
+    $('background-status').textContent = hasImage ? '已选择图片' : '未选择图片';
   }
   $('background-file').addEventListener('change', event => {
     const file = event.target.files[0];
+    event.target.value = '';
     if (!file) return;
-    const request = ++imageRequest;
-    $('background-error').textContent = '';
-    if (!file.type.startsWith('image/')) { $('background-error').textContent = '请选择图片文件。'; $('save').disabled = false; updateBackgroundStatus(); event.target.value = ''; return; }
-    $('save').disabled = true;
-    $('background-status').textContent = '正在处理图片…';
-    const failed = message => {
-      if (request !== imageRequest) return;
-      $('background-error').textContent = message;
-      $('save').disabled = false;
-      updateBackgroundStatus();
-    };
-    const reader = new FileReader();
-    reader.onerror = () => failed('图片读取失败，请重新选择。');
-    reader.onload = () => {
-      if (request !== imageRequest) return;
-      const image = new Image();
-      image.onerror = () => failed('无法打开这张图片，请换一张试试。');
-      image.onload = () => {
-        if (request !== imageRequest) return;
-        try { openCrop(image); }
-        catch { failed('图片处理失败，请尝试其他图片。'); }
-      };
-      image.src = reader.result;
-    };
-    reader.readAsDataURL(file); event.target.value = '';
+    if (file.size > 25 * 1024 * 1024) {
+      $('background-error').textContent = '请选择 25 MB 以内的图片。';
+      return;
+    }
+    return openCrop(() => ({ source: file, crop: centerCrop }));
   });
   $('background-remove').addEventListener('click', () => {
-    imageRequest++; pendingBackground = null; $('save').disabled = false;
-    $('background-error').textContent = ''; updateBackgroundStatus();
+    imageRequest++;
+    pendingBackground = pendingPhotoId = pendingPhoto = null;
+    $('save').disabled = false;
+    $('background-error').textContent = '';
+    updateBackgroundStatus();
   });
   try { const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]'); if (Array.isArray(saved)) events = saved; } catch { /* Keep the app usable if stored data is invalid. */ }
   function save() {
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(events)); return true; }
     catch { $('error').textContent = '保存失败，存储空间可能不足。请尝试较小的图片或移除部分背景。'; return false; }
   }
+  function cardContent(event, today, editable = true) {
+    const birthday = event.type === 'birthday';
+    const top = document.createElement('div');
+    top.className = 'card-top';
+    const label = document.createElement('span');
+    label.className = 'card-type';
+    label.textContent = birthday ? '生日' : '纪念日';
+    top.append(label);
+    if (editable) {
+      const edit = document.createElement('span');
+      edit.className = 'card-edit';
+      edit.textContent = '编辑';
+      top.append(edit);
+    }
+    const name = document.createElement('div');
+    name.className = 'card-name';
+    name.textContent = event.name;
+    const bottom = document.createElement('div');
+    bottom.className = 'card-bottom';
+    const total = document.createElement('div');
+    total.className = 'card-total';
+    const count = eventCount(event, today);
+    if (count.message) {
+      total.classList.add('celebration');
+      total.textContent = count.message;
+    } else {
+      const number = document.createElement('span');
+      number.className = 'number';
+      number.textContent = count.days;
+      total.append(count.prefix + ' ', number, ' 天');
+    }
+    const date = document.createElement('span');
+    date.className = 'card-date';
+    const [, month, day] = event.date.split('-');
+    date.textContent = birthday ? `${Number(month)} 月 ${Number(day)} 日` : event.date.replaceAll('-', '.');
+    bottom.append(total, date);
+    return [top, name, bottom];
+  }
+
   function render() {
     const today = localDateString();
-    $('today').textContent = today.replaceAll('-', ' / ');
+    $('today').dateTime = today;
+    $('today').textContent = new Date().toLocaleDateString('zh-CN', { month: 'long', day: 'numeric', weekday: 'short' });
     $('count').textContent = events.length;
     $('empty').hidden = events.length > 0;
     $('sort-toggle').hidden = events.length < 2;
+    $('sort-hint').hidden = events.length < 2;
     $('sort-toggle').textContent = sortId ? '完成排序' : '排序';
     $('cards').replaceChildren();
     events.forEach((event, index) => {
       const wrapper = document.createElement('div'); wrapper.className = 'card-item';
       const card = document.createElement('button'); card.type = 'button'; card.className = 'card';
-      if (event.background) { card.classList.add('card-with-background'); card.style.setProperty('--card-background', `url("${event.background}")`); }
-      const top = document.createElement('div'); top.className = 'card-top';
-      const label = document.createElement('span'); label.textContent = event.type === 'birthday' ? '生日倒计时' : '纪念日';
-      const edit = document.createElement('span'); edit.textContent = '编辑 ↗'; top.append(label, edit);
-      const name = document.createElement('div'); name.className = 'card-name'; name.textContent = event.name;
-      const bottom = document.createElement('div'); bottom.className = 'card-bottom';
-      const total = document.createElement('div'); const number = document.createElement('span'); number.className = 'number'; number.textContent = event.type === 'birthday' ? daysUntilBirthday(event.date, today) : daysBetween(event.date, today);
-      const unit = document.createElement('span'); unit.className = 'unit'; unit.textContent = '天'; total.append(number, unit);
-      const date = document.createElement('span'); date.className = 'card-date'; date.textContent = event.type === 'birthday' ? `生日 ${event.date.slice(5).replace('-', ' 月 ')} 日` : `始于 ${event.date.replaceAll('-', '.')}`; bottom.append(total, date);
-      card.append(top, name, bottom);
+      card.classList.toggle('birthday-card', event.type === 'birthday');
+      const setBackground = url => {
+        if (!url) return;
+        card.classList.add('card-with-background');
+        card.style.setProperty('--card-background', `url("${url}")`);
+      };
+      if (event.photoId) cardImage(event.photoId).then(setBackground);
+      else setBackground(event.background);
+      card.append(...cardContent(event, today));
       let timer = null, longPressed = false, startX = 0, startY = 0;
       card.addEventListener('pointerdown', e => {
-        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        if (events.length < 2 || (e.pointerType === 'mouse' && e.button !== 0)) return;
         longPressed = false; startX = e.clientX; startY = e.clientY;
         timer = setTimeout(() => { longPressed = true; sortId = event.id; render(); }, 500);
       });
@@ -172,18 +363,45 @@ if (typeof document !== 'undefined') {
   }
   function openEditor(id = null) {
     editing = id; const event = events.find(item => item.id === id);
-    imageRequest++; pendingBackground = event?.background || null; $('save').disabled = false; $('background-error').textContent = ''; updateBackgroundStatus();
-    $('form-title').textContent = event ? '编辑这个日子' : '记录一个日子';
+    imageRequest++;
+    pendingBackground = event?.background || null;
+    pendingPhotoId = event?.photoId || null;
+    pendingPhoto = null;
+    $('save').disabled = false;
+    $('background-error').textContent = '';
+    updateBackgroundStatus();
+    $('form-title').textContent = event ? '编辑日子' : '添加日子';
     $('name').value = event?.name || ''; $('date').value = event?.date || localDateString(); $('date').max = localDateString();
+    for (const [rule, field] of Object.entries(reminderIds)) $(field).checked = event?.reminders?.includes(rule) || false;
     $('type').value = event?.type || 'elapsed'; updateType();
     $('delete').hidden = !event; $('error').textContent = ''; $('editor').showModal();
   }
   function updateType() {
     const birthday = $('type').value === 'birthday';
-    $('date-label').textContent = birthday ? '出生日期' : '从哪一天开始';
-    $('date-hint').textContent = birthday ? '每年自动计算距离下一次生日的天数。2 月 29 日生日在平年按 2 月 28 日计算。' : '从开始日期的次日算第 1 天，今天之前的日子会自动累加。';
+    $('date-label').textContent = birthday ? '出生日期' : '开始日期';
+    $('date-hint').textContent = birthday ? '2 月 29 日生日在平年按 2 月 28 日计算。' : '开始当天为第 0 天，次日为第 1 天。';
     $('name').placeholder = birthday ? '例如：小明的生日' : '例如：和小明认识';
+    $('birthday-reminders').hidden = !birthday;
+    $('anniversary-reminders').hidden = birthday;
+    showReminderStatus();
   }
+
+  function showReminderStatus() {
+    const enabled = nativeReminders?.enabled();
+    $('reminder-permission').hidden = !nativeReminders || enabled;
+    $('reminder-status').textContent = !nativeReminders ? '可保存提醒设置，通知由安卓应用发送。'
+      : enabled ? '预计在提醒日早上 9 点发送，系统可能延后。' : '需要开启系统通知才能收到提醒。';
+  }
+
+  function syncReminders() {
+    if (!nativeReminders) return;
+    const rules = events.filter(event => event.reminders?.length)
+      .map(({ id, name, date, type, reminders }) => ({ id, name, date, type, reminders }));
+    nativeReminders.sync(JSON.stringify(rules));
+  }
+
+  $('reminder-permission').addEventListener('click', () => nativeReminders?.request());
+  document.addEventListener('reminderpermission', showReminderStatus);
   $('type').addEventListener('change', updateType);
   $('check-updates').addEventListener('click', () => {
     if (typeof NativeUpdates !== 'undefined') NativeUpdates.open();
@@ -191,21 +409,54 @@ if (typeof document !== 'undefined') {
   });
   $('sort-toggle').addEventListener('click', () => { sortId = sortId ? null : '*'; $('sort-error').textContent = ''; render(); });
   $('add').addEventListener('click', () => openEditor()); $('empty-add').addEventListener('click', () => openEditor());
-  $('close').addEventListener('click', () => $('editor').close());
-  $('form').addEventListener('submit', e => {
+  $('close').addEventListener('click', () => { if (!saving) $('editor').close(); });
+  $('editor').addEventListener('cancel', event => { if (saving) event.preventDefault(); });
+  $('editor').addEventListener('close', () => { imageRequest++; });
+  $('form').addEventListener('submit', async e => {
     e.preventDefault(); const name = $('name').value.trim(), date = $('date').value, type = $('type').value;
+    if (saving || $('save').disabled) return;
     if (!name) { $('error').textContent = '请填写这个日子的名称。'; return; }
     if (!date || date > localDateString()) { $('error').textContent = '请选择今天或之前的日期。'; return; }
-    const previous = events;
-    if (editing) events = events.map(item => item.id === editing ? { ...item, name, date, type, background: pendingBackground } : item);
-    else events = [{ id: `${Date.now()}-${Math.random().toString(36).slice(2)}`, name, date, type, background: pendingBackground }, ...events];
-    if (!save()) { events = previous; return; } $('editor').close(); render();
+    const applicableRules = type === 'birthday' ? ['day', 'one', 'week'] : ['hundred', 'annual'];
+    const reminders = applicableRules.filter(rule => $(reminderIds[rule]).checked);
+    const existing = events.find(item => item.id === editing);
+    const id = editing || `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    let photoId = pendingPhotoId;
+    const newPhoto = pendingPhoto;
+    const background = pendingBackground;
+    saving = $('save').disabled = true;
+    try {
+      if (newPhoto) {
+        photoId = `${id}-${Math.random().toString(36).slice(2)}`;
+        await photoStore.put(photoId, newPhoto);
+      }
+      const previous = events;
+      const event = { ...existing, id, name, date, type, background, photoId, reminders };
+      events = editing ? events.map(item => item.id === editing ? event : item) : [event, ...events];
+      if (!save()) {
+        events = previous;
+        if (newPhoto) discardPhoto(photoId);
+        return;
+      }
+      if (existing?.photoId !== photoId) discardPhoto(existing?.photoId);
+      $('editor').close();
+      syncReminders();
+      render();
+    } catch {
+      $('error').textContent = '无法保存背景图片，请检查设备存储空间。';
+    } finally {
+      saving = $('save').disabled = false;
+    }
   });
   $('delete').addEventListener('click', () => {
+    if (saving) return;
     if (!confirm('确定删除这个纪念日吗？')) return;
     const previous = events; events = events.filter(item => item.id !== editing);
-    if (!save()) { events = previous; return; } $('editor').close(); render();
+    if (!save()) { events = previous; return; }
+    discardPhoto(previous.find(item => item.id === editing)?.photoId);
+    $('editor').close(); syncReminders(); render();
   });
+  syncReminders();
   render();
   document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); });
   setInterval(() => { if (!sortId) render(); }, 60000);

@@ -2,10 +2,14 @@ package com.daybyday.app;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.Manifest;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
+import android.provider.Settings;
+import android.webkit.JavascriptInterface;
 import android.webkit.JsResult;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -19,6 +23,7 @@ import java.io.ByteArrayInputStream;
 public class MainActivity extends Activity {
     private static final String HOST = "appassets.androidplatform.net";
     private static final int PICK_IMAGE = 1;
+    private static final int NOTIFICATION_PERMISSION = 2;
     private WebView webView;
     private UpdateController updateController;
     private ValueCallback<Uri[]> fileCallback;
@@ -34,6 +39,7 @@ public class MainActivity extends Activity {
         webView.getSettings().setAllowContentAccess(true);
         updateController = new UpdateController(this);
         webView.addJavascriptInterface(updateController, "NativeUpdates");
+        webView.addJavascriptInterface(new ReminderBridge(), "NativeReminders");
         webView.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
@@ -86,5 +92,53 @@ public class MainActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         if (updateController != null) updateController.onResume();
+        refreshReminderPermission();
+    }
+
+    @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(requestCode, permissions, results);
+        if (requestCode == NOTIFICATION_PERMISSION) refreshReminderPermission();
+    }
+
+    private void refreshReminderPermission() {
+        ReminderReceiver.reschedule(this);
+        if (webView != null) webView.evaluateJavascript("document.dispatchEvent(new Event('reminderpermission'))", null);
+    }
+
+    public final class ReminderBridge {
+        @JavascriptInterface public boolean enabled() {
+            return ReminderReceiver.enabled(MainActivity.this);
+        }
+
+        @JavascriptInterface public void sync(String entries) {
+            runOnUiThread(() -> {
+                ReminderReceiver.preferences(MainActivity.this).edit().putString("entries", entries).apply();
+                ReminderReceiver.reschedule(MainActivity.this);
+            });
+        }
+
+        @JavascriptInterface public void request() {
+            runOnUiThread(() -> {
+                ReminderReceiver.ensureChannel(MainActivity.this);
+                if (ReminderReceiver.enabled(MainActivity.this)) return;
+                android.content.SharedPreferences preferences = ReminderReceiver.preferences(MainActivity.this);
+                if (Build.VERSION.SDK_INT >= 33 &&
+                        checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED &&
+                        (!preferences.getBoolean("permission_requested", false) || shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS))) {
+                    preferences.edit().putBoolean("permission_requested", true).apply();
+                    requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, NOTIFICATION_PERMISSION);
+                    return;
+                }
+                Intent settings = Build.VERSION.SDK_INT >= 26
+                        ? new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName())
+                        : new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()));
+                try {
+                    startActivity(settings);
+                } catch (ActivityNotFoundException ignored) {
+                    new AlertDialog.Builder(MainActivity.this).setMessage("请在系统设置中为时光有你开启通知。")
+                            .setPositiveButton("知道了", null).show();
+                }
+            });
+        }
     }
 }

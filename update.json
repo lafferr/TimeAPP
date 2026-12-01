@@ -1,7 +1,7 @@
 {
-  "versionCode": 6,
-  "versionName": "1.5",
-  "apkUrl": "https://lafferr.github.io/TimeAPP/app-1.5.apk",
-  "sha256": "935725d7d1c5377060c04211818cf5727c6528eab42f21d7bebbde8fd9df2fb3",
-  "notes": "更换为爱心日历应用图标。"
+  "versionCode": 7,
+  "versionName": "1.6",
+  "apkUrl": "https://lafferr.github.io/TimeAPP/releases/app-1.6.apk",
+  "sha256": "f49589274d9a3b77281c4454faece0f16784bba31f7428301e22894b43caff23",
+  "notes": "新增生日和纪念日提醒，整理首页和天数文案，支持拖动与双指缩放裁剪，新选图片可从原图重新裁剪。"
 }

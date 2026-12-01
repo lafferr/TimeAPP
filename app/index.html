@@ -12,14 +12,62 @@
 </head>
 <body>
   <main class="app">
-    <header class="header"><div><div class="brand"><span class="brand-icon">✳</span> 时光有你 <span class="brand-en">DAY BY DAY</span></div><p class="header-note">把值得记住的每一天，交给时间。</p></div><span class="header-date" id="today"></span></header>
-    <div class="section-heading"><div><span class="eyebrow">MEMORIES IN TIME</span><h2>我的纪念日 <span id="count" class="count">0</span></h2></div><div class="heading-actions"><button id="sort-toggle" class="sort-toggle" type="button">排序</button><button class="add-button" id="add" type="button" aria-label="添加纪念日">＋</button></div></div>
-    <p class="sort-hint" id="sort-hint">长按卡片或点击“排序”，可调整顺序</p><div id="cards" class="cards"></div><p id="sort-error" class="background-error" role="alert"></p>
-    <div id="empty" class="empty" hidden><div class="empty-icon">✳</div><strong>从一个特别的日子开始</strong><p>相识、相爱，或任何想要记住的时刻。</p><button class="empty-button" id="empty-add" type="button">＋ 添加第一个纪念日</button></div>
-    <footer>每一天，都有它的意义 <span>✦</span><div><button id="check-updates" class="check-updates" type="button">检查更新</button></div></footer>
+    <header class="header"><h1>时光有你</h1><time class="header-date" id="today"></time></header>
+    <div class="section-heading">
+      <h2>我的日子 <span id="count" class="count">0</span></h2>
+      <div class="heading-actions"><button id="sort-toggle" type="button" hidden>排序</button><button class="primary" id="add" type="button">＋ 添加</button></div>
+    </div>
+    <p class="sort-hint" id="sort-hint" hidden>长按卡片或点击“排序”调整顺序</p>
+    <div id="cards" class="cards"></div>
+    <p id="sort-error" class="error" role="alert"></p>
+    <div id="empty" class="empty" hidden><h3>还没有记录</h3><p>添加一条纪念日或生日，开始记录天数。</p><button class="primary" id="empty-add" type="button">添加第一个日子</button></div>
+    <footer><button id="check-updates" type="button">检查更新</button></footer>
   </main>
-  <dialog id="editor"><form id="form"><div class="dialog-top"><div><span class="eyebrow">A MOMENT TO REMEMBER</span><h2 id="form-title">记录一个日子</h2></div><button class="close" type="button" id="close" aria-label="关闭">×</button></div><label for="type">记录类型</label><select id="type" name="type"><option value="elapsed">纪念日</option><option value="birthday">生日倒计时</option></select><label for="name">这个日子叫做</label><input id="name" name="name" maxlength="30" placeholder="例如：和小明认识" required><label id="date-label" for="date">从哪一天开始</label><input id="date" name="date" type="date" required><p class="hint" id="date-hint">从开始日期的次日算第 1 天，今天之前的日子会自动累加。</p><label for="background-file">纪念日背景图片（可选）</label><div class="image-controls"><label class="background-button" for="background-file">选择图片</label><input id="background-file" type="file" accept="image/*"><button id="background-edit" class="background-remove" type="button" hidden>调整裁剪</button><button id="background-remove" class="background-remove" type="button" hidden>移除图片</button><span id="background-status" aria-live="polite">未选择图片</span></div><p id="background-error" class="background-error" role="alert"></p><p id="error" class="error" role="alert"></p><button class="save" id="save" type="submit">保存这个日子 <span>→</span></button><button class="delete" id="delete" type="button" hidden>删除这个纪念日</button></form></dialog>
-  <dialog id="crop-dialog" class="crop-dialog"><h2>裁剪背景图片</h2><p class="hint">调整缩放和位置，预览显示纪念日卡片的图片范围。</p><canvas id="crop-preview" width="800" height="400" aria-label="背景图片裁剪预览"></canvas><label for="crop-zoom">缩放</label><input id="crop-zoom" type="range" min="1" max="3" value="1" step="0.01"><label for="crop-x">左右位置</label><input id="crop-x" type="range" min="0" max="100" value="50"><label for="crop-y">上下位置</label><input id="crop-y" type="range" min="0" max="100" value="50"><div class="crop-actions"><button id="crop-cancel" type="button">取消</button><button id="crop-apply" type="button">使用图片</button></div></dialog>
+  <dialog id="editor" aria-labelledby="form-title">
+    <form id="form">
+      <div class="dialog-top"><h2 id="form-title">添加日子</h2><button class="close" type="button" id="close" aria-label="关闭">×</button></div>
+      <label for="type">记录类型</label>
+      <select id="type" name="type"><option value="elapsed">纪念日</option><option value="birthday">生日倒计时</option></select>
+      <label for="name">名称</label>
+      <input id="name" name="name" maxlength="30" required>
+      <label id="date-label" for="date">开始日期</label>
+      <input id="date" name="date" type="date" required>
+      <p class="hint" id="date-hint"></p>
+      <fieldset class="reminders">
+        <legend>提醒</legend>
+        <div class="reminder-options" id="birthday-reminders" hidden>
+          <label><input id="reminder-day" type="checkbox">当天</label>
+          <label><input id="reminder-one" type="checkbox">提前 1 天</label>
+          <label><input id="reminder-week" type="checkbox">提前 7 天</label>
+        </div>
+        <div class="reminder-options" id="anniversary-reminders">
+          <label><input id="reminder-hundred" type="checkbox">第 100 天</label>
+          <label><input id="reminder-annual" type="checkbox">每年周年</label>
+        </div>
+        <p id="reminder-status" class="hint" aria-live="polite"></p>
+        <button id="reminder-permission" type="button" hidden>开启系统通知</button>
+      </fieldset>
+      <label for="background-file">背景图片（可选）</label>
+      <div class="image-controls">
+        <label class="background-button" for="background-file">选择图片</label><input id="background-file" type="file" accept="image/*">
+        <button id="background-edit" type="button" hidden>调整裁剪</button><button id="background-remove" type="button" hidden>移除图片</button>
+        <span id="background-status" aria-live="polite"></span>
+      </div>
+      <p id="background-error" class="error" role="alert"></p>
+      <p id="error" class="error" role="alert"></p>
+      <div class="editor-actions"><button class="delete" id="delete" type="button" hidden>删除记录</button><button class="primary" id="save" type="submit">保存</button></div>
+    </form>
+  </dialog>
+  <dialog id="crop-dialog" aria-labelledby="crop-title">
+    <h2 id="crop-title">裁剪背景图片</h2>
+    <p class="hint">拖动图片调整位置，双指捏合缩放。</p>
+    <div class="crop-frame"><canvas id="crop-preview" width="800" height="400" aria-label="背景图片裁剪预览"></canvas><div class="crop-overlay" id="crop-overlay" aria-hidden="true"></div></div>
+    <label for="crop-zoom">缩放</label><input id="crop-zoom" type="range" min="1" max="3" value="1" step="0.01">
+    <details><summary>微调位置</summary><label for="crop-x">左右</label><input id="crop-x" type="range" min="0" max="100" value="50" step="0.1"><label for="crop-y">上下</label><input id="crop-y" type="range" min="0" max="100" value="50" step="0.1"></details>
+    <p id="crop-error" class="error" role="alert"></p>
+    <div class="crop-actions"><button id="crop-cancel" type="button">取消</button><button class="primary" id="crop-apply" type="button">使用图片</button></div>
+  </dialog>
+  <script src="photos.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
