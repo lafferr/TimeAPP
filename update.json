@@ -1,7 +1,7 @@
 {
-  "versionCode": 11,
+  "versionCode": 12,
   "versionName": "1.9",
-  "apkUrl": "https://lafferr.github.io/TimeAPP/releases/app-1.9-11.apk",
-  "sha256": "55d4b6d08d29a24ce5c28701cf5d117c5b0013aef7fbde806286df56f14cca52",
-  "notes": "首页支持长按卡片直接拖动排序，松手保存。调整添加、保存等按钮的样式。设置和关于页加入滑动切换动画，更新面板可从底部滑出。"
+  "apkUrl": "https://lafferr.github.io/TimeAPP/releases/app-1.9-12.apk",
+  "sha256": "e33b7252f80a645cf0ebf8e87b0a7fa5c869403e092abb48448d0fd588ba341e",
+  "notes": "全套界面换成暖白和柔蓝样式。首页新增事件详情和月历，月历标记今天、选中日期与有事件的日期。公历、农历选择和删除确认改为应用内窗口，记录可添加备注。"
 }
