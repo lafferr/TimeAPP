@@ -1,7 +1,7 @@
 {
-  "versionCode": 8,
-  "versionName": "1.7",
-  "apkUrl": "https://lafferr.github.io/TimeAPP/releases/app-1.7.apk",
-  "sha256": "110c320296177fc9fa3110f8422074bc4a4cbb8b1d3cbb67ded77521fe9d8398",
-  "notes": "新增农历生日和提醒，移除第 100 天提醒。检查更新支持一键查询，并显示当前版本。"
+  "versionCode": 9,
+  "versionName": "1.8",
+  "apkUrl": "https://lafferr.github.io/TimeAPP/releases/app-1.8.apk",
+  "sha256": "460f305067568755a507075af1785f328386fd360aa15fc21b55c49d8f5cfcec",
+  "notes": "重新排版首页版本区，使用新的检查更新和更新设置面板。"
 }
