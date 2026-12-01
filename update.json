@@ -1,7 +1,7 @@
 {
-  "versionCode": 10,
+  "versionCode": 11,
   "versionName": "1.9",
-  "apkUrl": "https://lafferr.github.io/TimeAPP/releases/app-1.9.apk",
-  "sha256": "2fee7eb47186362392ef051de6277b341315d73e4b6ab747dc84c1da87cca62f",
-  "notes": "采用暖白与莓红配色。首页右上角使用三条横线打开设置，检查更新和更新设置移至关于页。"
+  "apkUrl": "https://lafferr.github.io/TimeAPP/releases/app-1.9-11.apk",
+  "sha256": "55d4b6d08d29a24ce5c28701cf5d117c5b0013aef7fbde806286df56f14cca52",
+  "notes": "首页支持长按卡片直接拖动排序，松手保存。调整添加、保存等按钮的样式。设置和关于页加入滑动切换动画，更新面板可从底部滑出。"
 }
