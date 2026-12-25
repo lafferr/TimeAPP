@@ -1,7 +1,7 @@
 {
-  "versionCode": 13,
+  "versionCode": 14,
   "versionName": "1.9",
-  "apkUrl": "https://lafferr.github.io/TimeAPP/releases/app-1.9-13.apk",
-  "sha256": "b8c534caf2c303f23ca35b8354a2364539e2f588bb0cf7b91fac2fbac8e56090",
-  "notes": "更新雾霾蓝爱心日历图标。整理首页卡片与详情布局，详情页支持分享和保存图片。"
+  "apkUrl": "https://lafferr.github.io/TimeAPP/releases/app-1.9-14.apk",
+  "sha256": "6c650a4f68ee612639106b849102b69fe19aaaf60eb6f6e34e9024f7d6f74e91",
+  "notes": "优化纪念日详情背景与日期布局；整理编辑页面样式。"
 }
