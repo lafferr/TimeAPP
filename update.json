@@ -1,7 +1,7 @@
 {
-  "versionCode": 14,
+  "versionCode": 15,
   "versionName": "1.9",
-  "apkUrl": "https://lafferr.github.io/TimeAPP/releases/app-1.9-14.apk",
-  "sha256": "6c650a4f68ee612639106b849102b69fe19aaaf60eb6f6e34e9024f7d6f74e91",
-  "notes": "优化纪念日详情背景与日期布局；整理编辑页面样式。"
+  "apkUrl": "https://lafferr.github.io/TimeAPP/releases/app-1.9-15.apk",
+  "sha256": "5eb8056a76d5c4e73d3730c138d0c7417879a47a9fcf17d4a66f95de9e2f34ce",
+  "notes": "详情卡片日期上下居中，优化背景图片显示。"
 }
