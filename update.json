@@ -1,7 +1,7 @@
 {
-  "versionCode": 12,
+  "versionCode": 13,
   "versionName": "1.9",
-  "apkUrl": "https://lafferr.github.io/TimeAPP/releases/app-1.9-12.apk",
-  "sha256": "e33b7252f80a645cf0ebf8e87b0a7fa5c869403e092abb48448d0fd588ba341e",
-  "notes": "全套界面换成暖白和柔蓝样式。首页新增事件详情和月历，月历标记今天、选中日期与有事件的日期。公历、农历选择和删除确认改为应用内窗口，记录可添加备注。"
+  "apkUrl": "https://lafferr.github.io/TimeAPP/releases/app-1.9-13.apk",
+  "sha256": "b8c534caf2c303f23ca35b8354a2364539e2f588bb0cf7b91fac2fbac8e56090",
+  "notes": "更新雾霾蓝爱心日历图标。整理首页卡片与详情布局，详情页支持分享和保存图片。"
 }
