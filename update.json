@@ -1,7 +1,7 @@
 {
-  "versionCode": 23,
+  "versionCode": 24,
   "versionName": "1.9",
-  "apkUrl": "https://lafferr.github.io/TimeAPP/releases/app-1.9-23.apk",
-  "sha256": "949c7838658ba1e3c05403b98e2fef7eb9c3da99418dd3abf01f8c31220642af",
-  "notes": "详情背景改为高清原图全屏铺满。"
+  "apkUrl": "https://lafferr.github.io/TimeAPP/releases/app-1.9-24.apk",
+  "sha256": "c096749adee9a26a65630c343edbe1f5f20bc5c0bd8b8ac43388f7e01bcbe141",
+  "notes": "状态栏改为透明叠加显示，页面内容延伸至屏幕边缘。"
 }
