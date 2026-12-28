@@ -1,7 +1,7 @@
 {
-  "versionCode": 25,
+  "versionCode": 26,
   "versionName": "1.9",
-  "apkUrl": "https://lafferr.github.io/TimeAPP/releases/app-1.9-25.apk",
-  "sha256": "a5a39d347591890c1ad37be4996faffc7e465604c1a95cbdb1ae2ae54cae7d5d",
-  "notes": "修复部分安卓版本启动闪退，保留透明状态栏显示。"
+  "apkUrl": "https://lafferr.github.io/TimeAPP/releases/app-1.9-26.apk",
+  "sha256": "941a04d396a3a9f6f38dbe1456a21f5f3238c3b9e1a7de2c16ea8a9164783940",
+  "notes": "新增本地数据备份与恢复，包含日子和背景图片。"
 }
