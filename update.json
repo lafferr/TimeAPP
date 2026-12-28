@@ -1,7 +1,7 @@
 {
-  "versionCode": 19,
+  "versionCode": 20,
   "versionName": "1.9",
-  "apkUrl": "https://lafferr.github.io/TimeAPP/releases/app-1.9-19.apk",
-  "sha256": "9ac94ebf71fda0731e6a95ce0b5e044a8846b524cde114218347912cb2c51681",
-  "notes": "应用名称更新为时光记，优化玻璃背景文字清晰度。"
+  "apkUrl": "https://lafferr.github.io/TimeAPP/releases/app-1.9-20.apk",
+  "sha256": "0d81c652f8db58f5304cc55625a1042f519c6c23691382b31354572695f2c290",
+  "notes": "背景图片完整显示，取消详情玻璃卡片模糊效果。"
 }
