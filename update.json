@@ -1,7 +1,7 @@
 {
-  "versionCode": 20,
+  "versionCode": 21,
   "versionName": "1.9",
-  "apkUrl": "https://lafferr.github.io/TimeAPP/releases/app-1.9-20.apk",
-  "sha256": "0d81c652f8db58f5304cc55625a1042f519c6c23691382b31354572695f2c290",
-  "notes": "背景图片完整显示，取消详情玻璃卡片模糊效果。"
+  "apkUrl": "https://lafferr.github.io/TimeAPP/releases/app-1.9-21.apk",
+  "sha256": "053145470046d5ca5b5594709e91e0806ec828dec5d3114968ac21ce26ece46b",
+  "notes": "详情页背景改用保存的原图并保持原比例显示。"
 }
